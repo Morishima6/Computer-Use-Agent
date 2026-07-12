@@ -186,6 +186,16 @@ def _record_task_cost(model_name, usage):
     return cost
 
 
+def _strip_dabai_sdk_headers(request: httpx.Request) -> None:
+    if request.url.host != "mid.aiturn.top":
+        return
+
+    request.headers["User-Agent"] = "python-httpx"
+    for header in list(request.headers):
+        if header.lower().startswith("x-stainless-"):
+            request.headers.pop(header, None)
+
+
 def _build_httpx_client() -> httpx.Client:
     """Create a shared httpx client honoring system proxy/CAs and avoiding TLS issues."""
     # Honor enterprise/corporate proxies and NO_PROXY from environment
@@ -221,6 +231,7 @@ def _build_httpx_client() -> httpx.Client:
         transport=transport,
         trust_env=trust_env,
         verify=verify,
+        event_hooks={"request": [_strip_dabai_sdk_headers]},
     )
 
 

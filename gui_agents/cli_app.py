@@ -214,6 +214,12 @@ def main():
     parser.add_argument("--enable_reflection", action="store_true", default=True)
     parser.add_argument("--enable_local_env", action="store_true", default=False)
     parser.add_argument("--enable_cu_retrieval", action="store_true", default=False)
+    parser.add_argument(
+        "--cu_base_path",
+        type=str,
+        default="",
+        help="CU knowledge base directory. Defaults to trajectory/cu_base when omitted.",
+    )
 
     args = parser.parse_args()
 
@@ -260,6 +266,7 @@ def main():
         max_trajectory_length=args.max_trajectory_length,
         enable_reflection=args.enable_reflection,
         enable_cu_retrieval=args.enable_cu_retrieval,
+        cu_base_path=args.cu_base_path,
     )
 
     while True:

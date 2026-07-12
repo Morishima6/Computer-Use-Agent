@@ -6,7 +6,16 @@ class PROCEDURAL_MEMORY:
 
     FORMATTING_FEEDBACK_PROMPT = textwrap.dedent(
         """
-    Your previous response was not formatted correctly. You must respond again to replace your previous response. Do not make reference to this message while fixing the response. Please address the following issues below to improve the previous response:
+    Your previous response was not formatted correctly. You must respond again to replace your previous response. Do not make reference to this message while fixing the response.
+
+    Important state correction:
+    - None of the actions in your invalid previous response were executed.
+    - Do not treat any claimed progress, code-agent result, verification, completion, or visual confirmation in that invalid response as true.
+    - Base the replacement response only on the actual current screenshot, the real interaction history before the invalid response, and the task instruction.
+    - Return only the first next action that should actually be executed now.
+    - Do not return `agent.done()` unless the task was already completed by actions that truly executed before the invalid response.
+
+    Please address the following issues below to improve the previous response:
     FORMATTING_FEEDBACK
     """
     )
@@ -155,30 +164,39 @@ class PROCEDURAL_MEMORY:
     # These may be LEGITIMATE results of code agent execution, not errors or corruption.
     REFLECTION_ON_TRAJECTORY = textwrap.dedent(
         """
-    You are an expert computer use agent designed to reflect on the trajectory of a task and provide feedback on what has happened so far.
-    You have access to the Task Description and the Current Trajectory of another computer agent. The Current Trajectory is a sequence of a desktop image, chain-of-thought reasoning, and a desktop action for each time step. The last image is the screen's display after the last action.
+You are an expert computer use agent designed to reflect on the trajectory of a task and provide feedback on what has happened so far.
+
+You have access to the Task Description and the Current Trajectory of another computer agent. The Current Trajectory is a sequence of a desktop image, chain-of-thought reasoning, and a desktop action for each time step. The last image is the screen's display after the last action.
     
-    Your task is to generate a structured reflection that can drive runtime control.
+Your task is to generate a structured reflection that can drive runtime control.
 
-    You must output the following fields exactly:
-    Status: (one of) <continue_current_cu, cu_blocked, cu_completed, cu_failed, task_completed>
-    Reason: <short explanation>
-    Progress Assessment: <short assessment of whether the previous step made progress>
-    Intent Predict: <predicted next specific intent for the instruction> 
+You must output the following fields exactly:
 
-    Status selection rules:
-    - `continue_current_cu`: the current active CU/path still fits the screen and should keep running
-    - `cu_blocked`: the current active CU/path is still correct, but the previous grounded action appears to have been executed on the wrong control/target or caused a recoverable wrong UI change; this should trigger a local recovery/rollback instead of retrieval
+Status: (one of) <continue_current_cu, cu_blocked, cu_completed, cu_failed, task_completed>
+Reason: <short explanation for why this is the state>
+Progress Assessment: <short assessment of whether the previous step made progress>
+Intent Predict: <predicted next specific intent for the instruction> 
+
+
+What is CU/path?
+    - Small unit with a specific intent, containing a tree of actual action sequences, where a particular path is selected solely for reference by another computer agent.
+
+Status selection rules:
     - `cu_completed`: the current active CU/path appears finished successfully
+    - `cu_blocked`: the current active CU/path is still correct, but the previous grounded action appears to have been executed on the wrong control/target or caused a recoverable wrong UI change; this should trigger a local recovery/rollback instead of retrieval
+    - `continue_current_cu`: the current active CU/path still fits the screen, is able to correctly and appropriately guide computer agents at runtime and should keep running
     - `cu_failed`: no CU is used (Selected CU: NONE); or the current active CU/path appears mismatched, or no longer applicable, or when recovery is no longer straightforward and a fresh retrieval is preferable
     - `task_completed`: use only when you believe the overall user task is complete
 
-    Suggstion for selection:
+
+Suggstion for Status selection:
     - If the trajectory is repeating with no progress, prefer `cu_blocked`; but this repeating is hopeless, prefer `cu_failed`
     - If the active CU/path still matches the task but the previous action seems to have changed the wrong UI control or wrong target in a recoverable way, prefer `cu_blocked` over `cu_failed`.
     - Do NOT mark `cu_completed` or `task_completed` from the intended action alone, the expected-after-state text alone, a typed value alone, or because a dialog probably closed.
 
-    To be successful, you must follow the rules below:
+
+
+To be successful, you must follow the rules below:
     - DO NOT suggest any specific future action or UI operation.
     - Your output is for control only, not planning. Keep each field concise and factual
     - Judge completion only from results that are clearly visible in the current screenshot.

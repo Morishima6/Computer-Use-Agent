@@ -64,6 +64,7 @@ class Worker(BaseModule):
         max_trajectory_length: int = 8,
         enable_reflection: bool = True,
         enable_cu_retrieval: bool = False,
+        cu_base_path: Optional[str] = None,
         disable_code_agent: bool = False,
     ):
         super().__init__(worker_engine_params, platform)
@@ -79,6 +80,7 @@ class Worker(BaseModule):
         self.max_trajectory_length = max_trajectory_length
         self.enable_reflection = enable_reflection
         self.enable_cu_retrieval = enable_cu_retrieval
+        self.cu_base_path = cu_base_path
         self.disable_code_agent = disable_code_agent
         self._state_text_agent = None
 
@@ -86,9 +88,24 @@ class Worker(BaseModule):
         self.cu_retriever = None
         if self.enable_cu_retrieval:
             repo_root = Path(__file__).resolve().parents[2]
-            self.cu_store = CUStore(repo_root / "trajectory" / "cu_base")
+            selected_cu_base_path = self._resolve_cu_base_path(repo_root, cu_base_path)
+            self.cu_base_path = str(selected_cu_base_path)
+            self.cu_store = CUStore(selected_cu_base_path)
             self.cu_retriever = CURetriever(self.cu_store)
         self.reset()
+
+    def _resolve_cu_base_path(self, repo_root: Path, cu_base_path: Optional[str]) -> Path:
+        if not cu_base_path:
+            return repo_root / "trajectory" / "cu_base"
+
+        raw_path = Path(cu_base_path).expanduser()
+        if raw_path.is_absolute():
+            return raw_path
+
+        cwd_candidate = Path.cwd() / raw_path
+        if cwd_candidate.exists():
+            return cwd_candidate
+        return repo_root / raw_path
 
     def reset(self):
         skipped_actions = ["set_cell_values"] if self.platform != "linux" else []
@@ -226,7 +243,13 @@ class Worker(BaseModule):
         generator_message = (
             ""
             if self.turn_count > 0
-            else "The initial screen is provided. No action has been taken yet."
+            else (
+                "The initial screen is provided. No action has been taken yet.\n"
+                "For `(Previous action verification)`, output exactly:\n"
+                "No previous action has been taken yet, so nothing to verify.\n"
+                "Do not claim, infer, or assume that any task action has already "
+                "been completed on this first turn."
+            )
         )
 
         if self.turn_count == 0:
@@ -490,6 +513,7 @@ class Worker(BaseModule):
             "selected_path_id": self.active_path_id,
             "reference_params": dict(self.active_reference_params),
             "cu_selection_meta": dict(self.cu_control),
+            "cu_base_path": self.cu_base_path,
             "cu_runtime_mode": self.cu_runtime_mode,
             "active_cu_prompt": active_cu_prompt,
             "last_completed_cu_id": self.last_completed_cu_id,

@@ -56,6 +56,7 @@ class AgentS3(UIAgent):
         max_trajectory_length: int = 8,
         enable_reflection: bool = True,
         enable_cu_retrieval: bool = False,
+        cu_base_path: Optional[str] = None,
         judge_engine_params: Optional[Dict] = None,
         disable_code_agent: bool = False,
     ):
@@ -73,6 +74,7 @@ class AgentS3(UIAgent):
         self.max_trajectory_length = max_trajectory_length
         self.enable_reflection = enable_reflection
         self.enable_cu_retrieval = enable_cu_retrieval
+        self.cu_base_path = cu_base_path
         self.judge_engine_params = judge_engine_params
         self.disable_code_agent = disable_code_agent
         self.reset()
@@ -86,6 +88,7 @@ class AgentS3(UIAgent):
             max_trajectory_length=self.max_trajectory_length,
             enable_reflection=self.enable_reflection,
             enable_cu_retrieval=self.enable_cu_retrieval,
+            cu_base_path=self.cu_base_path,
             disable_code_agent=self.disable_code_agent,
         )
 

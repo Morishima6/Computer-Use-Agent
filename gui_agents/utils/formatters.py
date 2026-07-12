@@ -1,5 +1,6 @@
 """This file contains various formatting checks used to reprompt an agent for correctly formatted responses."""
 
+import ast
 import re
 
 from gui_agents.utils.common_utils import (
@@ -73,10 +74,47 @@ def _attempt_code_creation(agent, code, obs):
         return None
 
 
+def _is_call_code_agent_action(code):
+    try:
+        tree = ast.parse(code or "", mode="exec")
+    except SyntaxError:
+        return False
+
+    if len(tree.body) != 1 or not isinstance(tree.body[0], ast.Expr):
+        return False
+
+    call = tree.body[0].value
+    if not isinstance(call, ast.Call):
+        return False
+
+    func = call.func
+    if not (
+        isinstance(func, ast.Attribute)
+        and func.attr == "call_code_agent"
+        and isinstance(func.value, ast.Name)
+        and func.value.id == "agent"
+    ):
+        return False
+
+    if call.keywords:
+        return False
+
+    return len(call.args) == 0 or (
+        len(call.args) == 1
+        and isinstance(call.args[0], ast.Constant)
+        and isinstance(call.args[0].value, str)
+    )
+
+
+def _is_code_valid(agent, obs, response):
+    code = parse_code_from_string(response)
+    if _is_call_code_agent_action(code):
+        return True
+    return _attempt_code_creation(agent, code, obs) is not None
+
+
 code_valid_check = (
-    lambda agent, obs, response: _attempt_code_creation(
-        agent, parse_code_from_string(response), obs
-    ) is not None
+    lambda agent, obs, response: _is_code_valid(agent, obs, response)
 )
 code_valid_error_msg = "Incorrect code: The agent action must be a valid function and use valid parameters from the docstring list."
 CODE_VALID_FORMATTER = lambda agent, obs, response: (
