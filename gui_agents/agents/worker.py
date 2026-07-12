@@ -64,6 +64,7 @@ class Worker(BaseModule):
         max_trajectory_length: int = 8,
         enable_reflection: bool = True,
         enable_cu_retrieval: bool = False,
+        cu_retrieval_mode: str = "dual",
         cu_base_path: Optional[str] = None,
         disable_code_agent: bool = False,
     ):
@@ -80,6 +81,7 @@ class Worker(BaseModule):
         self.max_trajectory_length = max_trajectory_length
         self.enable_reflection = enable_reflection
         self.enable_cu_retrieval = enable_cu_retrieval
+        self.cu_retrieval_mode = cu_retrieval_mode
         self.cu_base_path = cu_base_path
         self.disable_code_agent = disable_code_agent
         self._state_text_agent = None
@@ -91,7 +93,10 @@ class Worker(BaseModule):
             selected_cu_base_path = self._resolve_cu_base_path(repo_root, cu_base_path)
             self.cu_base_path = str(selected_cu_base_path)
             self.cu_store = CUStore(selected_cu_base_path)
-            self.cu_retriever = CURetriever(self.cu_store)
+            self.cu_retriever = CURetriever(
+                self.cu_store,
+                retrieval_mode=self.cu_retrieval_mode,
+            )
         self.reset()
 
     def _resolve_cu_base_path(self, repo_root: Path, cu_base_path: Optional[str]) -> Path:
@@ -514,6 +519,7 @@ class Worker(BaseModule):
             "reference_params": dict(self.active_reference_params),
             "cu_selection_meta": dict(self.cu_control),
             "cu_base_path": self.cu_base_path,
+            "cu_retrieval_mode": self.cu_retrieval_mode,
             "cu_runtime_mode": self.cu_runtime_mode,
             "active_cu_prompt": active_cu_prompt,
             "last_completed_cu_id": self.last_completed_cu_id,

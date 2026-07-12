@@ -1,9 +1,13 @@
 from __future__ import annotations
 
-from typing import Dict, Optional
+from typing import Dict, Literal, Optional
 
 from .cu_store import CUStore
 from .schemas import MergedCandidate, RetrievalResult
+
+
+RetrievalMode = Literal["dual", "intent_only"]
+RETRIEVAL_MODES = ("dual", "intent_only")
 
 
 class CURetriever:
@@ -13,10 +17,17 @@ class CURetriever:
         *,
         state_top_k: int = 8,
         transition_top_k: int = 5,
+        retrieval_mode: RetrievalMode = "dual",
     ):
+        if retrieval_mode not in RETRIEVAL_MODES:
+            raise ValueError(
+                f"Unsupported CU retrieval mode: {retrieval_mode}. "
+                f"Expected one of: {', '.join(RETRIEVAL_MODES)}."
+            )
         self.store = store
         self.state_top_k = state_top_k
         self.transition_top_k = transition_top_k
+        self.retrieval_mode = retrieval_mode
 
     def retrieve(
         self,
@@ -28,9 +39,11 @@ class CURetriever:
         # - state_candidates：和当前 UI / 任务状态相似的 CU
         # - transition_candidates：上一个 CU 之后高概率会接上的 CU
         state_candidates = self.store.search_by_text(query_text, top_k=self.state_top_k)
-        transition_candidates = self.store.get_transition_candidates(
-            last_selected_cu_id, top_k=self.transition_top_k
-        )
+        transition_candidates = []
+        if self.retrieval_mode == "dual":
+            transition_candidates = self.store.get_transition_candidates(
+                last_selected_cu_id, top_k=self.transition_top_k
+            )
 
         merged: Dict[str, MergedCandidate] = {}
 

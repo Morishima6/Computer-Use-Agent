@@ -19,7 +19,7 @@
 
 - 在线执行层：从当前屏幕出发，生成单步 GUI 动作。
 - 离线知识层：从历史 `segment -> units -> parameterized units` 中聚合出 Canonical Units。
-- 运行时检索层：在执行时按“当前状态相似度 + 上一步转移关系”双通道检索候选 CU，作为规划提示。
+- 运行时检索层：支持 Intent 语义检索，以及可选的 Transition Table 双通道检索，作为规划提示。
 
 从代码现状看，这个目录里 **真正落地的核心代码** 主要是：
 
@@ -73,12 +73,11 @@ Phase 2 segment 文件
 ### 3.3 运行时 CU 检索链路
 
 ```text
-当前任务 + 当前屏幕
-  -> ui_state_extractor.py 生成状态文本
+当前任务 + Reflection 预测 Intent
   -> CUStore 读取 cu_base
-  -> CURetriever 双通道检索
-     - state similarity
-     - transition history
+  -> CURetriever 按模式检索
+     - dual: intent similarity + transition history
+     - intent_only: intent similarity
   -> build_cu_retrieval_prompt() 生成规划提示
   -> Worker 在本轮规划时决定是否选用某个 CU/path
 ```
@@ -275,12 +274,15 @@ Core-Agent/
 
 ### 6.3 检索策略
 
-当前检索采用双通道合并：
+当前检索支持两种显式模式，默认使用 `dual`：
 
-1. `state_similarity`
-   基于任务文本 / 当前界面状态文本做 embedding，相似检索最匹配的 CU。
+1. `intent similarity`
+   基于任务文本和 Reflection 预测 Intent 做 embedding，通过 `faiss_intent.index` 检索最匹配的 CU。
 2. `transition`
    基于上一个 CU 的历史后继关系，猜测下一个可能的 CU。
+
+- `dual`：合并 Intent 与 Transition 两类候选。
+- `intent_only`：只执行 Intent 语义检索，不查询 Transition Table，适用于消融实验。
 
 然后将两类候选合并排序：
 
@@ -468,7 +470,14 @@ python -m gui_agents.cli_app \
   --ground_model <your-grounding-model> \
   --grounding_width 1280 \
   --grounding_height 720 \
-  --enable_cu_retrieval
+  --enable_cu_retrieval \
+  --cu_retrieval_mode dual
+```
+
+仅使用 Intent 相似度检索时，将模式改为：
+
+```bash
+--cu_retrieval_mode intent_only
 ```
 
 ### 10.4 启用本地代码环境
@@ -494,7 +503,7 @@ python -m gui_agents.cli_app \
 - [trajectory/retrieval/cu_retrieval/cu_store.py](./trajectory/retrieval/cu_retrieval/cu_store.py)
   读取 `cu_base` 并执行检索。
 - [trajectory/retrieval/cu_retrieval/cu_matcher.py](./trajectory/retrieval/cu_retrieval/cu_matcher.py)
-  双通道候选合并逻辑。
+  检索模式选择与候选合并逻辑。
 - [trajectory/cu_generator/builder/phase3_builder.py](./trajectory/cu_generator/builder/phase3_builder.py)
   Phase 3 主入口。
 - [trajectory/WANDER_Engineering_Guide_v4.md](./trajectory/WANDER_Engineering_Guide_v4.md)

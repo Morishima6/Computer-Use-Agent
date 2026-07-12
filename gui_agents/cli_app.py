@@ -215,6 +215,12 @@ def main():
     parser.add_argument("--enable_local_env", action="store_true", default=False)
     parser.add_argument("--enable_cu_retrieval", action="store_true", default=False)
     parser.add_argument(
+        "--cu_retrieval_mode",
+        choices=["dual", "intent_only"],
+        default="dual",
+        help="CU candidate retrieval mode. Defaults to dual-channel retrieval.",
+    )
+    parser.add_argument(
         "--cu_base_path",
         type=str,
         default="",
@@ -266,6 +272,7 @@ def main():
         max_trajectory_length=args.max_trajectory_length,
         enable_reflection=args.enable_reflection,
         enable_cu_retrieval=args.enable_cu_retrieval,
+        cu_retrieval_mode=args.cu_retrieval_mode,
         cu_base_path=args.cu_base_path,
     )
 
