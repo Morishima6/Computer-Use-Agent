@@ -1,5 +1,6 @@
 import argparse
 import json
+import sys
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -8,6 +9,15 @@ from generate_report_cutting_time import cut_steps_by_time
 from generate_report_cutting_window import cut_steps_by_window
 from llm_task_cut_mix_to_files import run_codex_cut_and_split_for_mix
 from llm_window_merge import check_window_merges_with_codex
+
+
+def _configure_stdio() -> None:
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
+
+
+_configure_stdio()
 
 
 DEFAULT_REPORT_CANDIDATES = (

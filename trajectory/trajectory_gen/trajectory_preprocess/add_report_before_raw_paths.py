@@ -32,7 +32,7 @@ def parse_args() -> argparse.Namespace:
         type=Path,
         help=(
             "Trajectory path. It can be a JSON file, a result directory containing the input JSON, "
-            "a trajectory directory containing result/<input-json-name>, "
+            "a trajectory directory containing <result-subdir>/<input-json-name>, "
             "or a batch root when --batch is enabled."
         ),
     )
@@ -40,7 +40,7 @@ def parse_args() -> argparse.Namespace:
         "--batch",
         action="store_true",
         help=(
-            "Process every result/<input-json-name> found under trace_path. "
+            "Process every <result-subdir>/<input-json-name> found under trace_path. "
             "This intentionally ignores report.json directly under each session directory."
         ),
     )
@@ -48,6 +48,11 @@ def parse_args() -> argparse.Namespace:
         "--input-json-name",
         default="report.json",
         help='Input JSON filename when trace_path is a directory. Default: "report.json".',
+    )
+    parser.add_argument(
+        "--result-subdir",
+        default="result",
+        help='Result subdirectory name to process. Default: "result". Example: "result-trimmed".',
     )
     parser.add_argument(
         "--output",
@@ -81,14 +86,14 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
-def resolve_input_json(trace_path: Path, input_json_name: str) -> Path:
+def resolve_input_json(trace_path: Path, input_json_name: str, result_subdir: str) -> Path:
     path = trace_path.resolve()
     if path.is_file():
         if path.suffix.lower() != ".json":
             raise ValueError(f"Input file must be a JSON file: {path}")
         return path
 
-    result_json = path / "result" / input_json_name
+    result_json = path / result_subdir / input_json_name
     if result_json.is_file():
         return result_json
 
@@ -99,17 +104,17 @@ def resolve_input_json(trace_path: Path, input_json_name: str) -> Path:
     raise FileNotFoundError(f"Input JSON not found: {path} / {input_json_name}")
 
 
-def find_batch_input_jsons(trace_path: Path, input_json_name: str) -> list[Path]:
+def find_batch_input_jsons(trace_path: Path, input_json_name: str, result_subdir: str) -> list[Path]:
     path = trace_path.resolve()
     if path.is_file():
-        return [resolve_input_json(path, input_json_name)]
+        return [resolve_input_json(path, input_json_name, result_subdir)]
     if not path.is_dir():
         raise FileNotFoundError(f"Trace path not found: {path}")
 
     input_jsons = [
         candidate.resolve()
         for candidate in path.rglob(input_json_name)
-        if candidate.parent.name == "result" and candidate.is_file()
+        if candidate.parent.name == result_subdir and candidate.is_file()
     ]
     return sorted(set(input_jsons), key=lambda item: str(item).lower())
 
@@ -327,7 +332,7 @@ def main() -> int:
         raise ValueError("--output cannot be used with --batch because each report is overwritten in place")
 
     if not args.batch:
-        input_json = resolve_input_json(args.trace_path, args.input_json_name)
+        input_json = resolve_input_json(args.trace_path, args.input_json_name, args.result_subdir)
         process_input_json(
             input_json=input_json,
             output=args.output,
@@ -338,10 +343,10 @@ def main() -> int:
         )
         return 0
 
-    input_jsons = find_batch_input_jsons(args.trace_path, args.input_json_name)
+    input_jsons = find_batch_input_jsons(args.trace_path, args.input_json_name, args.result_subdir)
     if not input_jsons:
         raise FileNotFoundError(
-            f"No result/{args.input_json_name} found under: {args.trace_path.resolve()}"
+            f"No {args.result_subdir}/{args.input_json_name} found under: {args.trace_path.resolve()}"
         )
 
     log(f"Batch mode: found {len(input_jsons)} report(s)")

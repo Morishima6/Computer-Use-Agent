@@ -146,7 +146,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--batch",
         action="store_true",
-        help="Process all session directories under input_path.",
+        help="Recursively process report.json files under input_path.",
     )
     parser.add_argument(
         "--workers",
@@ -231,19 +231,13 @@ def find_batch_report_paths(input_path: str, report_subdir: str) -> List[Path]:
     if not root.is_dir():
         raise FileNotFoundError(f"Cannot find input directory: {root}")
 
-    report_paths: List[Path] = []
-    root_report_dir = root / report_subdir if report_subdir else root
-    root_report_path = root_report_dir / "report.json"
-    if root_report_path.is_file():
-        report_paths.append(root_report_path.resolve())
-
-    for session_dir in sorted((item for item in root.iterdir() if item.is_dir()), key=lambda item: item.name.lower()):
-        report_dir = session_dir / report_subdir if report_subdir else session_dir
-        report_path = report_dir / "report.json"
-        if report_path.is_file():
-            report_paths.append(report_path.resolve())
-
-    return report_paths
+    report_paths = [
+        report_path.resolve()
+        for report_path in root.rglob("report.json")
+        if report_path.is_file()
+        and (not report_subdir or report_path.parent.name == report_subdir)
+    ]
+    return sorted(set(report_paths), key=lambda item: str(item).lower())
 
 
 def load_json(path: Path) -> Dict[str, Any]:

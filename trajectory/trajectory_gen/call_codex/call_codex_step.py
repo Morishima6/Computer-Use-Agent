@@ -50,6 +50,12 @@ APP_TITLE_KEYWORDS: Tuple[Tuple[str, str], ...] = (
     ("libreoffice", "libreoffice"),
     ("soffice", "libreoffice"),
     ("gimp", "gimp"),
+    ("visual studio code", "vscode"),
+    ("code", "vscode"),
+    ("gedit", "gedit"),
+    ("kid3-qt", "kid3"),
+    ("kid3", "kid3"),
+    ("nautilus", "files"),
     ("microsoft word", "word"),
     ("winword", "word"),
     ("word", "word"),
@@ -63,6 +69,18 @@ APP_TITLE_KEYWORDS: Tuple[Tuple[str, str], ...] = (
     ("terminal", "terminal"),
     ("gnome-terminal", "terminal"),
 )
+FILES_APP_DIRECTORY_NAMES = {
+    "desktop",
+    "documents",
+    "downloads",
+    "home",
+    "music",
+    "pictures",
+    "public",
+    "snap",
+    "templates",
+    "videos",
+}
 
 
 def parse_args() -> argparse.Namespace:
@@ -348,6 +366,10 @@ def infer_app_from_title(title: Any) -> Optional[str]:
     lowered = title.strip().lower()
     if not lowered:
         return None
+
+    files_match = re.match(r"^org\s+—\s+([a-z0-9 _-]+)$", lowered)
+    if files_match and files_match.group(1).strip() in FILES_APP_DIRECTORY_NAMES:
+        return "files"
 
     title_tokens = set(re.findall(r"[a-z0-9]+", lowered))
     for keyword, app in APP_TITLE_KEYWORDS:

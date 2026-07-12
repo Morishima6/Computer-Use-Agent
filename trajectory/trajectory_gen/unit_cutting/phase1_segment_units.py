@@ -708,7 +708,7 @@ def validate_units(
         expected_span = list(range(step_indices[0], step_indices[-1] + 1))
         if step_indices != expected_span:
             errors.append(f"Unit {unit_index} step_indices are not contiguous.")
-        if len(step_indices) > 6:
+        if len(step_indices) > 8:  # 最大步数：6改为8
             errors.append(
                 f"Unit {unit_index} is too long ({len(step_indices)} steps)."
             )

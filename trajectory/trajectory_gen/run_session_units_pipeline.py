@@ -279,6 +279,7 @@ def run_streaming_command(
     logger.log(f"{stage_label} command: {' '.join(cmd)}")
     env = os.environ.copy()
     env["PYTHONUNBUFFERED"] = "1"
+    env["PYTHONIOENCODING"] = "utf-8"
     process = subprocess.Popen(
         list(cmd),
         cwd=str(cwd),

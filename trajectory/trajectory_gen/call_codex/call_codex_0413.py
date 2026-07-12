@@ -272,6 +272,14 @@ def escape_unescaped_inner_quotes(text: str) -> str:
     in_string = False
     escaped = False
 
+    def is_json_comma_after_quote(comma_idx: int) -> bool:
+        next_idx = comma_idx + 1
+        while next_idx < len(text) and text[next_idx] in " \t\r\n":
+            next_idx += 1
+        if next_idx == len(text):
+            return False
+        return text[next_idx] in '"{[-0123456789tfn'
+
     for idx, char in enumerate(text):
         if not in_string:
             if char == '"':
@@ -293,7 +301,11 @@ def escape_unescaped_inner_quotes(text: str) -> str:
             next_idx = idx + 1
             while next_idx < len(text) and text[next_idx] in " \t\r\n":
                 next_idx += 1
-            if next_idx == len(text) or text[next_idx] in ":,]}":
+            if (
+                next_idx == len(text)
+                or text[next_idx] in ":]}"
+                or (text[next_idx] == "," and is_json_comma_after_quote(next_idx))
+            ):
                 in_string = False
                 result.append(char)
             else:

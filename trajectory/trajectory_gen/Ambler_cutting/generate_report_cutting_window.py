@@ -1,6 +1,16 @@
 import argparse
 import json
+import sys
 from pathlib import Path
+
+
+def _configure_stdio() -> None:
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
+
+
+_configure_stdio()
 
 
 def cut_steps_by_window(report_path: str, output_path: str):
